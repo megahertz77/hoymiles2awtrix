@@ -40,5 +40,9 @@ FROM debian:bullseye-slim
 COPY --from=builder /usr/local/cargo/bin/hms-mqtt-publish /usr/local/bin/hms-mqtt-publish
 
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
 
-ENTRYPOINT [ "bin/sh",  "/usr/local/bin/entrypoint.sh"]
+# Runtime working directory where config.toml will be mounted
+WORKDIR /app
+
+ENTRYPOINT [ "/bin/sh", "/usr/local/bin/entrypoint.sh" ]

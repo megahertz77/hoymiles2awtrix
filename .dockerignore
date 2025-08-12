@@ -1,0 +1,17 @@
+# Exclude build artifacts and VCS files from Docker context
+.target/
+target/
+.git/
+.github/
+.vscode/
+**/*.rs.bk
+*.pdb
+
+# Local configs
+config.toml
+
+# Misc
+ha-hoymiles-wifi-addon/
+ha-hoymiles-wifi-addon-nightly/
+repository.json
+package-lock.json
