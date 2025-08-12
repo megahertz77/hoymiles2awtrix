@@ -1,13 +1,52 @@
-inverter_host = "192.168.4.182"
+############################################################
+# HMS → MQTT → AWTRIX Publisher Configuration
+#
+# Objectif: Lire les données du DTU Hoymiles en LAN local et publier
+# des tuiles MQTT compatibles AWTRIX/ULANZI (TC001).
+#
+# Notes:
+# - Aucune dépendance cloud: tout est en réseau local.
+# - Efficacité (%) = Puissance AC / Référence (min(panels, inverter)) * 100.
+# - La puissance affichée principale ("solar") est lissée avec un tampon.
+# - Les durées d'affichage et retain sont configurables par section [publisher].
+#
+# Renseignez ci-dessous l’IP du DTU et les valeurs de puissance installée.
+############################################################
+
+# Adresse IP du DTU Hoymiles (ex: HM-2000) sur votre LAN
+inverter_host = "192.168.1.31"
+
+# Fréquence d’interrogation du DTU (en millisecondes). 30000–20000 ms recommandé.
 update_interval = 30500
 
-[home_assistant]
-host = "192.168.178.250"
-username = "mqttuser"
-password = "MqttPass1"
-port = 1883
+# Puissance crête totale des panneaux (en W), ex: 4x530W = 2120
+installed_peak_watts = 2120
+
+# Capacité max onduleur (en W), ex: HM2000 = 2000
+inverter_capacity_watts = 2000
 
 [simple_mqtt]
-host = "192.168.178.250"
-username = "mqttuser"
-password = "MqttPass1"
+# Hôte/port du broker MQTT utilisé par AWTRIX (ex: Mosquitto)
+host = "nox.lan"
+port = 1883
+
+# Identifiants si nécessaires (laisser vide sinon)
+username = ""
+password = ""
+
+# Publisher behavior configuration (AWTRIX topics)
+[publisher]
+# Intervalle (en secondes) entre publications vers AWTRIX de la puissance lissée
+publish_interval_secs = 120
+
+# Pré-remplissage du tampon au démarrage pour éviter l’affichage 0W
+prefill_samples = 3
+
+# Durées d’affichage (secondes) pour chaque tuile secondaire
+duration_yield = 4      # Production du jour (kWh)
+duration_temp = 2       # Température onduleur (°C), icône 11865
+duration_eff = 2        # Efficacité (%), icône 2084
+
+# Flags retain par tuile: false conseillé pour éviter l’affichage obsolète
+retain_main = false        # Tuile principale (W)
+retain_secondary = false   # Tuiles secondaires (kWh, °C, %)

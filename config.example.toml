@@ -1,0 +1,43 @@
+############################################################
+# HMS → MQTT → AWTRIX Publisher Configuration (Example)
+#
+# Copy this file to config.toml and adjust values to your setup.
+# config.toml should NOT be committed publicly.
+############################################################
+
+# DTU Hoymiles IP address on your LAN
+inverter_host = "192.168.0.100"   # <-- CHANGE ME
+
+# DTU polling interval in milliseconds (20000–30000 recommended)
+update_interval = 30000
+
+# Total installed panel peak power (W), e.g. 4x530W = 2120
+installed_peak_watts = 2120
+
+# Max inverter capacity (W), e.g. HM2000 = 2000
+inverter_capacity_watts = 2000
+
+[simple_mqtt]
+# MQTT broker used by AWTRIX (e.g., Mosquitto)
+host = "mqtt.local"               # <-- CHANGE ME
+port = 1883
+
+# Credentials if required (leave empty otherwise)
+username = ""                     # <-- CHANGE ME OR KEEP EMPTY
+password = ""                     # <-- CHANGE ME OR KEEP EMPTY
+
+[publisher]
+# Interval (seconds) between smoothed power publishes to AWTRIX
+publish_interval_secs = 120
+
+# Prefill the smoothing buffer at startup to avoid 0W
+prefill_samples = 3
+
+# Display durations (seconds) for secondary tiles
+duration_yield = 4      # Daily production (kWh)
+duration_temp = 2       # Inverter temperature (°C), icon 11865
+duration_eff = 2        # Efficiency (%), icon 2084
+
+# Retain flags: false recommended to avoid stale displays
+retain_main = false        # Main tile (W)
+retain_secondary = false   # Secondary tiles (kWh, °C, %)

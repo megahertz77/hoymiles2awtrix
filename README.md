@@ -1,41 +1,100 @@
-# hms-mqtt-publisher
+# hms-mqtt-publisher (AWTRIX/Ulanzi Edition)
 
-This tool fetches the current telemetry information from the HMS-XXXXW-2T series of micro-inverters and publishes the information into an MQTT broker. Please note that it doesn’t implement a DTU, but pulls the information off the internal DTU of these inverters. 
+This tool reads telemetry from Hoymiles HMS-XXXXW-2T micro-inverters via their built-in DTU on your local network and publishes friendly tiles to an MQTT broker for display on AWTRIX (e.g., Ulanzi TC001).
 
-## How to run
-The tool is distributed as source only — for now. You’ll have to download, compile and run it yourself. Please note that configuration of hosts, and passwords is done via `config.toml` from the current directory. It supports two different output channels. One is a simple MQTT publisher that doesn't follow a particular schema, and the other is made for [Home Assistant](https://www.home-assistant.io). It supports auto discovery of devices.
+It does not implement a DTU; it queries the DTU locally and formats data for AWTRIX.
+
+## Quick Start
+
+1) Install Rust and clone the repo
 
 ```
-$ git clone https://github.com/DennisOSRM/hms-mqtt-publisher.git
-$ cd hms-mqtt-publisher
-$ cargo r
+git clone <your-repo-url>
+cd hms-mqtt-publisher
+cargo build
 ```
-![image](https://github.com/lumapu/ahoy/assets/1067895/32c0b9b6-5aea-41e3-b9f8-161ce82fb99a)
 
-### Docker
+2) Configure `config.toml`
 
-The latest release is directly deployable via a docker image from [DockerHub](https://hub.docker.com/r/dennisosrm/hms-mqtt-publisher). It is built automatically for the following Linux platforms: 
- - amd64,
- - arm/v7,
- - and arm64.
+Copy `config.example.toml` to `config.toml`, then set the DTU IP, your MQTT broker, and optional publisher settings. See the Configuration section below. Note: `config.toml` is gitignored and should not be committed.
 
-The parameters to access the inverter and MQTT instance are pulled from environment variables:
-- `$INVERTER_HOST`
-- `$MQTT_BROKER_HOST`
-- `$MQTT_USERNAME` (optional)
-- `$MQTT_PASSWORD` (optional)
-- `$MQTT_PORT` (optional)
+3) Run
 
-### Ansible (systemd)
+```
+cargo run
+```
 
-You can use the [bellackn.homelab.hms-mqtt-publisher](https://github.com/bellackn/ansible-collection-homelab/blob/main/roles/hms_mqtt_publisher/README.md)
-role to deploy hms-mqtt-publisher as a systemd service to a remote host. Check the role's documentation to see configuration options and setup instructions.
+You should see MQTT messages on topics like `awtrix/custom/solar`, `awtrix/custom/solar_temp`, etc.
 
-## Note of caution
-Please note: The tool does not come with any guarantees and if by chance you fry your inverter with a funny series of bits, you are on your own. That being said, no inverters have been harmed during development. 
+## Configuration
+
+All options live in `config.toml` in the project directory. Start from `config.example.toml` (kept in the repo with placeholders) and copy it to `config.toml` (ignored by git). Minimal example:
+
+```toml
+inverter_host = "192.168.1.31"      # DTU IP on your LAN
+update_interval = 30000               # ms between DTU polls (recommended 20000–30000)
+installed_peak_watts = 2120           # sum of panel peak W (e.g. 4x530W)
+inverter_capacity_watts = 2000        # inverter max AC W (e.g. HM2000)
+
+[simple_mqtt]
+host = "mqtt.local"                  # MQTT broker host used by AWTRIX
+port = 1883
+username = ""
+password = ""
+
+[publisher]
+publish_interval_secs = 120           # seconds between smoothed power publishes
+prefill_samples = 3                   # avoid 0W at startup by pre-filling buffer
+duration_yield = 4                    # kWh tile display duration (s)
+duration_temp = 2                     # temperature tile duration (s), icon 11865
+duration_eff = 2                      # efficiency tile duration (s), icon 2084
+retain_main = false                   # retain for main power tile
+retain_secondary = false              # retain for secondary tiles
+```
+
+Notes:
+- Efficiency (%) is AC power divided by reference capacity: min(installed_peak_watts, inverter_capacity_watts) × 100. Values are clamped 0–100%.
+- Main power tile is smoothed via a buffer and published every `publish_interval_secs`.
+
+## AWTRIX Topics and Payloads
+
+The app publishes these MQTT topics:
+
+- `awtrix/custom/solar`
+  - `{"text":"<N> W","icon":"37515","pos":0}`
+  - Smoothed instantaneous power in watts.
+- `awtrix/custom/solar_yield`
+  - `{"text":"<kWh> kWh","pos":0,"duration":<cfg>}`
+  - Daily yield: sum of per-port `pv_daily_yield`.
+- `awtrix/custom/solar_temp`
+  - `{"text":"<XX.X> °C","icon":"11865","pos":0,"duration":<cfg>}`
+  - Inverter temperature (from DTU).
+- `awtrix/custom/solar_eff`
+  - `{"text":"<XX.X> %","icon":"2084","pos":0,"duration":<cfg>}`
+  - Efficiency vs reference capacity.
+
+All publishes use QoS 0 and `retain` values from config.
+
+## Docker (optional)
+
+You can run the binary in a container. Provide `config.toml` via volume.
+
+Example `docker run` (adapt to your environment):
+
+```
+docker run --rm \
+  -v $(pwd)/config.toml:/app/config.toml:ro \
+  --network host \
+  <your-image>
+```
 
 ## Known limitations
-- One can only fetch updates approximately twice per minute. The inverter firmware seems to implement a mandatory wait period of a little more than 30 seconds. If one makes a request within 30 seconds of the previous one, then the inverter will reply with the previous reading and restart the countdown. It will also not send updated values to S-Miles Cloud if this happens. 
-- The tool is a CLI tool and not a background service. 
-- The tools was developed for (and with an) HMS-800W-2T. It may work with the other inverters from the series, but is untested at the time of writing
 
+- Inverter accepts updates roughly every ~30s. Polls quicker than ~30s may return cached values.
+- CLI app; supervise it with systemd or Docker for production.
+
+## Credits and License
+
+- This project is a focused derivative of the original open-source work at `DennisOSRM/hms-mqtt-publisher`, adapted for AWTRIX/Ulanzi display publishing only. Many thanks to the original author(s).
+- MQTT display target is AWTRIX (e.g., Ulanzi TC001). Community publisher and firmware projects like Kinoesan’s ecosystem can be used to render these tiles.
+- License: BSD 2-Clause (see `LICENSE`). Please keep attribution per the license terms.
